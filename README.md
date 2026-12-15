@@ -6,21 +6,24 @@ Built for phone-only development (Acode + Alpine + GitHub Actions CI): **no Grad
 
 ## Install (two lines)
 
-```
-git clone --depth 1 <repo-url> && python3 makintamvan/install.py
+```bash
+git clone --depth 1 https://github.com/saputrodwi/MakinTamvan-Skill.git
+cd MakinTamvan-Skill && python3 install.py
 ```
 
 Global install goes to `~/.config/opencode` (or `$XDG_CONFIG_HOME/opencode`). For one project only:
 
+```bash
+python3 install.py --project /path/to/your/app
 ```
-python3 makintamvan/install.py --project /path/to/your/app
-```
+
+(install from the repo root, or any directory containing `install.py` — it copies from its own `.opencode/` folder.)
 
 Options: `--dry-run` (preview), `--uninstall` (remove only MakinTamvan files), `--update` (git pull, then reinstall), `--help`.
 
 The installer never overwrites or deletes files that are not MakinTamvan's. A previous MakinTamvan install is moved to `.makintamvan.bak/` first. It reuses existing `skills|skill`, `commands|command`, `agents|agent` folders in the target (table at the top of `install.py`).
 
-Manual alternative: copy `.opencode/` contents into your project's `.opencode/` or into `~/.config/opencode/`.
+Manual alternative: copy the repo's `.opencode/` folder contents into your project's `.opencode/` or into `~/.config/opencode/`.
 
 ## Use
 
@@ -47,7 +50,7 @@ Every task ends with a report and a **CI risk note** (what a static check cannot
 ## Repository tree
 
 ```
-makintamvan/
+MakinTamvan-Skill/
   README.md
   install.py
   .opencode/
@@ -64,6 +67,8 @@ makintamvan/
 ```
 
 ## Scripts
+
+(Paths are relative to the repo root after cloning; the same files also exist in any installed target under `skills/makintamvan/scripts/`.)
 
 ```
 python3 .opencode/skills/makintamvan/scripts/audit.py          # changed files
