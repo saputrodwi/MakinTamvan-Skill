@@ -59,7 +59,7 @@ MakinTamvan-Skill/
       references/  workflow-modes, color-theory, typography, layout-and-ux,
                    iconography, compose-implementation, regression-safety,
                    anti-slop-checklist
-      scripts/     audit.py, contrast.py
+      scripts/     audit.py, contrast.py, gradcheck.py
       assets/templates/  Color.kt Type.kt Shape.kt Spacing.kt Theme.kt
                          Components.kt DESIGN.md
     commands/      makintamvan.md, makintamvan-audit.md, makintamvan-palette.md
@@ -76,6 +76,7 @@ python3 .opencode/skills/makintamvan/scripts/audit.py --all    # whole project
 python3 .opencode/skills/makintamvan/scripts/audit.py --json
 python3 .opencode/skills/makintamvan/scripts/contrast.py "#FFFFFF" "#0B6E4F"
 python3 .opencode/skills/makintamvan/scripts/contrast.py --scheme pairs.txt
+python3 .opencode/skills/makintamvan/scripts/gradcheck.py "#0B6E4F" "#1FB88F"
 ```
 
 Python 3.8+, standard library only.

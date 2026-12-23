@@ -4,7 +4,7 @@
 
 - **No emoji or emoji-like characters anywhere**: UI text, strings, code, comments, resource files. No text glyphs used as icons (no arrows, check marks, stars typed as characters).
 - Every icon has meaning. Icon-only buttons need a `contentDescription` (and a tooltip/label where meaning is unclear).
-- Pick **one family and style** per app (outlined, filled, or rounded). Do not mix. Selected state may swap outlined to filled within the same family.
+- Pick **one family and style** per app (outlined, filled, or rounded). Do not mix. Selected state may swap outlined to filled within the same family. Menu and navigation icons must be drawn as a batch under the **Icon-set contract** below; `audit.py` flags mixed stroke weights in one file.
 - Sizes: 24dp default, 20dp dense, 18dp inside chips; touch target stays 48dp.
 
 ## Sources, in order of preference
@@ -62,6 +62,28 @@ val IconPlus: ImageVector by lazy {
 Imports: `androidx.compose.ui.graphics.vector.ImageVector`, `...vector.PathData` (use `addPath(pathData = PathData { ... })` or `path { }` builder DSL), `androidx.compose.ui.graphics.SolidColor`, `StrokeCap`, `StrokeJoin`. Check the project's Compose version for the exact builder API (`path(...) { }` DSL is the most stable). The color in the vector is ignored when you tint it.
 
 Command mapping: `M/m` moveTo/moveToRelative, `L/l` lineTo, `H/h` horizontalLine, `V/v` verticalLine, `C/c` curveTo, `A/a` arcTo, `Z` close.
+
+## Icon-set contract (menu / navigation icons)
+
+Slopped icon sets come from improvising icons one at a time. The contract:
+
+1. **Inventory before drawing.** List every slot (bottom nav, side menu, FAB, row icons) with its meaning in one table. Material core glyphs win (`Icons.Default/Outlined/Rounded`); custom paths only when the glyph genuinely does not exist.
+2. **One grammar for the whole set.** Same family, same stroke weight (2dp on the 24dp grid), same caps/joins (round/round), same corner style, same visual density (3 or fewer path primitives per icon), same live area. Menu icons that look like they came from five different sources are the classic AI-slop tell.
+3. **Draw the set in one pass, in one file** (`ui/icons/AppIcons.kt`), before wiring the UI, so every icon is a sibling of the others, not an afterthought. `audit.py` flags mixed stroke weights inside one file (`mixed-stroke-width`).
+4. **Theme shows up in the tint, not in the shape.** A neon theme keeps the same clean outlines and gets a different `colorScheme` tint; never redraw icons with per-icon "themed" flourishes.
+5. **No gradients on icons.** Tint is a single color from `MaterialTheme.colorScheme` (`audit.py` flags `tint = Brush.*` as an error).
+
+## Anti-slop self-check for every custom path
+
+Answer all of these before shipping a `pathData`; if any is no, fall back to the nearest Material core glyph instead of improvising:
+
+- [ ] 3 or fewer path primitives?
+- [ ] Silhouette still reads when shrunk to 18dp in your head?
+- [ ] Not an emoji/clip-art silhouette (flames, leaves, sparkles, waves, smiles, rooftops)?
+- [ ] Not the stock look of a free icon set (familiar, unowned)?
+- [ ] One clear object, no mixed metaphors (half arrow, half cloud)?
+- [ ] No detail strokes under 1.5dp and no inner texture lines?
+- [ ] Visually matches its siblings in roundness and density?
 
 ## Tinting
 

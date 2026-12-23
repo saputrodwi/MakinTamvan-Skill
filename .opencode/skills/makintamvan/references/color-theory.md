@@ -18,7 +18,32 @@
 3. **Do not default to purple, blue, or green.** Derive the hue from the app's mood and content. If the project already has brand colors, keep them as dominant.
 4. **Neutrals carry the UI.** Tint surfaces and outlines slightly toward the dominant hue (low chroma) instead of pure grey.
 5. **Never hardcode colors in composables.** Use `MaterialTheme.colorScheme.*` or a small token object via `CompositionLocal` (for semantic extras like success or warning).
-6. **No random gradients or glows.** A gradient needs a purpose (one hero surface at most) and must stay within the palette.
+6. **No random gradients or glows.** A gradient needs a purpose (one hero surface at most) and must stay within the palette. **Never eyeball gradient hex values: compute the stops with the Gradient recipe below and verify with `scripts/gradcheck.py`.**
+
+## Gradient recipe (deterministic, not eyeballed)
+
+A gradient is allowed for **at most one hero surface per screen** (app header, empty-state backdrop, login screen). Everything else is a single tonal surface.
+
+**How to compute the stops (2 stops; a third only as a middle tone of the same pair):**
+
+1. **Base stop = an existing palette token** (`Color.kt` / `ColorScheme` role), never a fresh hex invented for the gradient.
+2. **Second stop = base with exactly one knob turned:**
+   - *Lighter/darker:* lightness step **10-40 points** (HSL L). Under 10 is invisible; over 40 bands. Light theme: step up 15-25; dark theme: step up only 8-15 and drop chroma.
+   - *Slightly shifted:* hue shift **<= 30 degrees** in one direction (analogous). Never toward complementary (blue->orange in one gradient is rainbow slop).
+   - *Desaturated:* saturation **down 10-20 points** for depth (reads as "farther"), keep lightness within 10 points.
+3. **Keep hue within 30 degrees, saturation within 20 points, lightness step 10-40** between every adjacent pair of stops.
+4. **No pure `#000000` / `#FFFFFF` stops** (off-tones only); in dark themes never step toward pure white.
+5. **Direction and shape:** `Brush.linearGradient` at 90 degrees or 135 degrees across the hero; no multi-angle sweeps, no `radialGradient` glows, no animated color washes, no gradient under long text blocks.
+6. **Text on the gradient must clear 4.5:1 on the worst stop** (lightest for dark text, darkest for light text). Check both stop colors with `scripts/contrast.py`; if it fails, add a solid scrim or move the text to a tonal container - do not "fix" it by brightening a stop into a band.
+7. **Verify before shipping:**
+
+```
+python3 scripts/gradcheck.py "#0B6E4F" "#1FB88F"
+```
+
+`gradcheck.py` prints each stop's HSL, the deltas between adjacent stops, the pass/fail verdict, and text contrast against the lightest and darkest stop. Non-zero exit means the stops need recomputing.
+
+**Slop tells (fix on sight):** purple/pink default hero gradient on an unrelated app, more than 2-3 stops, hue crossing halfway around the wheel, glow blobs, gradient on cards or every section, gradient used to hide a bad solid color.
 
 ## Mapping onto Material 3 `ColorScheme`
 

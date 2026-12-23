@@ -7,6 +7,7 @@ Run mentally on every task; `scripts/audit.py` automates the greppable parts.
 **Generic or templated look**
 - [ ] Not the default purple Material gradient look; palette chosen on purpose (`color-theory.md`).
 - [ ] No random gradients, glows, or blurs without a purpose.
+- [ ] Gradients: at most ONE hero surface; stops computed from palette tokens and verified with `gradcheck.py` (`color-theory.md` § Gradient recipe); no purple/pink hero glow, no gradient cards, no multi-hue sweeps.
 - [ ] Not "everything rounded and shadowed"; one radius scale, tonal surfaces over heavy shadows.
 - [ ] Not the same card repeated for everything; vary structure by content (lists, rows, sections).
 - [ ] No decoration that carries no meaning.

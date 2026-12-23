@@ -140,7 +140,7 @@ def install(args):
     if dry:
         print("\nDry run only, nothing changed.")
         return
-    for script in ("audit.py", "contrast.py"):
+    for script in ("audit.py", "contrast.py", "gradcheck.py"):
         p = os.path.join(target_dir(base, "skill"), SKILL_NAME, "scripts", script)
         try:
             os.chmod(p, 0o755)

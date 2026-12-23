@@ -42,6 +42,11 @@ RULES = {
     "new-permission":    ("warning", "uses-permission in manifest; confirm it is intended"),
     "webview-js":        ("warning", "WebView JavaScript enabled; confirm it is needed"),
     "log-sensitive":     ("warning", "Log call mentions sensitive data (password/token/secret)"),
+    "gradient-tint":     ("error",   "Gradient brush passed as icon tint; tint icons with one color from colorScheme"),
+    "gradient-many-stops": ("warning", "Gradient brush with more than 3 color stops; keep it to 2-3 (color-theory.md)"),
+    "gradient-brush":    ("warning", "Gradient brush in use: confirm it is the single hero surface and verify stops with gradcheck.py"),
+    "mixed-stroke-width": ("warning", "Custom icon file mixes stroke widths; one set = one weight (iconography.md)"),
+    "abs-position":      ("warning", "Absolute offset for placement; menus and text should use flow layout + spacing tokens (best-effort)"),
 }
 
 # Paths (forward slashes, lowercase) where raw colors / magic sizes are legitimate.
@@ -65,6 +70,10 @@ SIZE_MOD = re.compile(r"\.(?:size|height|width|requiredSize|requiredHeight|requi
 TOUCH_HINT = re.compile(r"clickable|toggleable|selectable|IconButton\(")
 TOUCH_OK = re.compile(r"minimumInteractiveComponentSize|sizeIn\(|heightIn\(|widthIn\(|defaultMinSize")
 LOG_RE = re.compile(r"\bLog\.[dviwe]\(.*(password|passwd|token|secret|apikey)", re.I)
+GRAD_CALL = re.compile(r"\b(linearGradient|radialGradient|sweepGradient|verticalGradient|horizontalGradient)\(")
+GRAD_ANY = re.compile(r"\b(?:linearGradient|verticalGradient|horizontalGradient|radialGradient|sweepGradient)\(")
+ABS_OFFSET = re.compile(r"\.offset\(\s*[^)]*?\.dp")
+STROKE_W = re.compile(r"\bstrokeWidth\s*=\s*([0-9]+(?:\.[0-9]+)?)")
 
 
 # ---------------------------------------------------------------------------
@@ -328,6 +337,34 @@ def check_kotlin(ctx):
         ctx.add("webview-js", m.start())
     for m in LOG_RE.finditer(nc):
         ctx.add("log-sensitive", m.start())
+
+    if "Brush" in code and not is_test:
+        for m in GRAD_CALL.finditer(code):
+            end = match_close(code, m.end() - 1)
+            if end == -1:
+                continue
+            if len(re.findall(r"\bColor\s*\(", code[m.start():end])) > 3:
+                ctx.add("gradient-many-stops", m.start())
+        for m in re.finditer(r"\btint\s*=\s*Brush\.", code):
+            ctx.add("gradient-tint", m.start())
+    if not is_test and ("ImageVector" in code or "@Composable" in code):
+        widths = []
+        mix_at = None
+        for m in STROKE_W.finditer(code):
+            v = m.group(1)
+            if v not in widths:
+                if len(widths) == 1 and mix_at is None:
+                    mix_at = m.start()
+                widths.append(v)
+        if len(widths) > 1:
+            ctx.add("mixed-stroke-width", mix_at)
+    if "Brush" in code and not is_test:
+        for m in GRAD_ANY.finditer(code):
+            ctx.add("gradient-brush", m.start())
+    if "@Composable" in code and not is_test:
+        for m in ABS_OFFSET.finditer(code):
+            if not ctx.in_preview(m.start()):
+                ctx.add("abs-position", m.start())
 
 
 def check_xml(ctx):

@@ -45,6 +45,8 @@ If `python3` is missing, run the same checks manually with `grep` following `ref
 |---|---|
 | Starting any task, unsure of mode or steps | `references/workflow-modes.md` |
 | Choosing or changing colors, themes, dark mode | `references/color-theory.md`, `scripts/contrast.py` |
+| Adding a gradient (hero surface) | `references/color-theory.md` § Gradient recipe, `scripts/gradcheck.py` |
+| Placing menus, labels, captions, actions | `references/layout-and-ux.md` § Menu and text placement |
 | Choosing fonts, editing `Type.kt`, text scaling | `references/typography.md` |
 | Layout, spacing, shapes, navigation, small screens, states, motion | `references/layout-and-ux.md` |
 | Writing or refactoring composables | `references/compose-implementation.md` |
@@ -61,13 +63,23 @@ python3 .../audit.py --all                                        # whole projec
 python3 .../audit.py --json                                       # machine-readable
 python3 .../contrast.py "#FFFFFF" "#1B5E20"                       # one pair
 python3 .../contrast.py --scheme pairs.txt                        # many pairs
+python3 .../gradcheck.py "#0B6E4F" "#1FB88F"                       # gradient stops
 ```
 
 Adjust the path if the skill is installed globally (`~/.config/opencode/skills/makintamvan/`).
 
 ## Colors in one paragraph
 
-Pick one harmony (complementary, analogous, triadic, split-complementary, tetradic), say which and why, name ONE dominant color, then supporting tones and accent (about 60/30/10). Map to M3 roles, build light and dark schemes separately, check contrast with `scripts/contrast.py`. Full rules: `references/color-theory.md`.
+Pick one harmony (complementary, analogous, triadic, split-complementary, tetradic), say which and why, name ONE dominant color, then supporting tones and accent (about 60/30/10). Map to M3 roles, build light and dark schemes separately, check contrast with `scripts/contrast.py`. Gradients: at most one hero surface, stops **computed from existing palette tokens** (hue within 30 degrees, lightness step 10-40) and verified with `scripts/gradcheck.py` - never fresh hex. Full rules: `references/color-theory.md`.
+
+## Menu and text placement (short rules)
+
+- **Bottom navigation:** 3-5 destinations, even spacing, one-line labels; active = filled icon + emphasized label. Deep actions go to drawer/rail, not the bar.
+- **Top bar:** title left, at most 2 trailing icon actions, rest in the overflow menu. Overflow items: 24dp icon + `bodyMedium` label, 48dp rows, destructive last in `error` color.
+- **Section menus** (sort/filter) sit at the trailing edge of the section header and show the active value in the label. **FAB:** one per screen, bottom-right by default. **Selection sheets:** max ~6 items, more = navigate to a list.
+- **Screen title** top-left, one per screen. **Input labels above the field; errors below in `error` color.** Body text left-aligned; only numbers/prices center. Captions 4-8dp below their text, one type level lower, never title-sized.
+- **Row meta** (time, count, price) goes trailing, `bodySmall`, `onSurfaceVariant`. **Snackbar/status** at the bottom, never a modal for non-destructive confirmations. **Buttons:** one primary action per screen, text centered, leading verb, ~20 chars max.
+- Details and the full placement table: `references/layout-and-ux.md` § Menu and text placement.
 
 ## Final report template
 

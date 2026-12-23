@@ -26,6 +26,42 @@ Tokens in `Spacing.kt`: `xxs=2, xs=4, sm=8, md=12, lg=16, xl=24, xxl=32, huge=48
 - **Icons and labels**: same icon size within a context (24dp default, 20dp dense), consistent stroke/fill family.
 - **Dialogs and sheets**: one clear confirm action, cancel always available, no more than two buttons.
 
+## Menu and text placement
+
+Where each menu and text element goes. When a screen violates this, that is a FIX item.
+
+### Menus
+
+| Element | Placement | Details |
+|---|---|---|
+| Bottom navigation | Bottom, full width, 3-5 items, evenly spaced | One-line labels; active = filled icon + emphasized label; deep actions go to drawer/rail |
+| Top bar actions | Trailing, max 2 icon actions | Rest in the overflow menu; never mix text buttons with icon actions as peers |
+| Overflow menu items | 48dp row, icon leading 24dp, 8dp gap | `bodyMedium` label left-aligned; groups split by 8dp + 12sp uppercase label; destructive items last, `error` color |
+| Drawer menu | Groups: "Browse", "Settings", "Account" style | Section label 12sp `onSurfaceVariant` uppercase, items per row spec above; single selection = `selected` container tint |
+| Section menu (sort/filter) | Trailing edge of the section header row | Label shows the ACTIVE value ("Sort: Newest"), not just an icon |
+| FAB | One per screen, bottom-right (bottom-center only for sheet-style media actions) | Never stacked on another FAB; one action |
+| Selection sheet | `ModalBottomSheet`/`DropdownMenu`, max ~6 items | More items = navigate to a full list screen; confirm action at the bottom |
+
+- Icon-only menu buttons need a `contentDescription` and a visible label next to them when meaning is unclear (bottom nav: labels always on).
+- Menu items never carry gradients or two colors; tint = `onSurfaceVariant`, selected = `primary`.
+
+### Text
+
+| Element | Placement | Details |
+|---|---|---|
+| Screen title | Top-left, one per screen | `titleLarge`/`headlineSmall` max; no second big title in scroll content (use `titleLarge` section headers instead) |
+| Section header | Above the section, 24dp gap from previous section | `titleMedium`, optionally trailing action in the same row |
+| Input label | Above the field | 4-8dp gap to the field; errors below the field in `error` color, never inside the field text |
+| Body copy | Left-aligned | Only numbers/prices/timers center-aligned; never center body paragraphs |
+| Caption/subtitle | 4-8dp below its text, one type level lower | Never the same size as the title it belongs to |
+| List row | Title `bodyLarge` + caption `bodyMedium` on separate lines, 4dp gap | Trailing meta (time, count, price) right-aligned `bodySmall` `onSurfaceVariant`; one-line rows use `maxLines = 1` + ellipsis |
+| Button text | Centered, leading verb, <= ~20 chars | "Save changes", "Delete item"; one primary button per screen |
+| Status messages | Snackbar at bottom for transient success/info; inline above the affected field for form errors | No modals for non-destructive confirmations |
+| Line length | 360dp width wraps at ~40-60 chars | Constrain with `widthIn` only when necessary; no manual spacing tricks |
+
+- Text is never clipped: no fixed-height text containers; at 1.3x font scale rows grow instead of cutting.
+- If two labels fight for the same slot, keep the action-critical one and demote the other one level down; do not stack same-level text.
+
 ## Small-screen-first checks (360x640dp)
 
 Static mental checks for every screen:
