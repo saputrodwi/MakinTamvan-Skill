@@ -4,22 +4,36 @@ An opencode skill that helps an AI agent **create, redesign, and fix the UI of A
 
 Built for phone-only development (Acode + Alpine + GitHub Actions CI): **no Gradle, no builds, no emulator**. Every check is static (grep and small stdlib-only Python scripts).
 
-## Install (two lines)
+## Install (one line)
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/saputrodwi/MakinTamvan-Skill/main/install.sh | sh
+```
+
+That's it. It downloads the latest version into a temp dir, installs, and cleans up. **The same one-liner later = update** (re-download + reinstall; previous files are backed up to `.makintamvan.bak/` first).
+
+Into one project instead of global:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/saputrodwi/MakinTamvan-Skill/main/install.sh | sh -s -- --project /path/to/your/app
+```
+
+Uninstall:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/saputrodwi/MakinTamvan-Skill/main/install.sh | sh -s -- --uninstall
+```
+
+Options: `--dry-run` (preview), `--uninstall`, `--project [PATH]`, `--help` (after `sh -s --`). Works on busybox/Alpine (git, or curl + tar fallback).
+
+## Install (manual, if you prefer a clone)
 
 ```bash
 git clone --depth 1 https://github.com/saputrodwi/MakinTamvan-Skill.git
 cd MakinTamvan-Skill && python3 install.py
 ```
 
-Global install goes to `~/.config/opencode` (or `$XDG_CONFIG_HOME/opencode`). For one project only:
-
-```bash
-python3 install.py --project /path/to/your/app
-```
-
-(install from the repo root, or any directory containing `install.py` — it copies from its own `.opencode/` folder.)
-
-Options: `--dry-run` (preview), `--uninstall` (remove only MakinTamvan files), `--update` (git pull, then reinstall), `--help`.
+Global installs go to `~/.config/opencode` (or `$XDG_CONFIG_HOME/opencode`).
 
 The installer never overwrites or deletes files that are not MakinTamvan's. A previous MakinTamvan install is moved to `.makintamvan.bak/` first. It reuses existing `skills|skill`, `commands|command`, `agents|agent` folders in the target (table at the top of `install.py`).
 
@@ -52,6 +66,7 @@ Every task ends with a report and a **CI risk note** (what a static check cannot
 ```
 MakinTamvan-Skill/
   README.md
+  install.sh
   install.py
   .opencode/
     skills/makintamvan/
