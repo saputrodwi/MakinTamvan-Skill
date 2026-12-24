@@ -73,8 +73,10 @@ MakinTamvan-Skill/
       SKILL.md
       references/  workflow-modes, color-theory, typography, layout-and-ux,
                    iconography, compose-implementation, regression-safety,
-                   anti-slop-checklist
-      scripts/     audit.py, contrast.py, gradcheck.py
+                   anti-slop-checklist, security-audit, visual-review,
+                   performance-guidelines, android-compatibility, ci-validation
+      scripts/     audit.py, contrast.py, gradcheck.py, security_audit.py,
+                   accessibility_audit.py, resource_audit.py
       assets/templates/  Color.kt Type.kt Shape.kt Spacing.kt Theme.kt
                          Components.kt DESIGN.md
     commands/      makintamvan.md, makintamvan-audit.md, makintamvan-palette.md
@@ -92,9 +94,12 @@ python3 .opencode/skills/makintamvan/scripts/audit.py --json
 python3 .opencode/skills/makintamvan/scripts/contrast.py "#FFFFFF" "#0B6E4F"
 python3 .opencode/skills/makintamvan/scripts/contrast.py --scheme pairs.txt
 python3 .opencode/skills/makintamvan/scripts/gradcheck.py "#0B6E4F" "#1FB88F"
+python3 .opencode/skills/makintamvan/scripts/security_audit.py
+python3 .opencode/skills/makintamvan/scripts/accessibility_audit.py
+python3 .opencode/skills/makintamvan/scripts/resource_audit.py
 ```
 
-Python 3.8+, standard library only.
+Python 3.8+, standard library only. All scripts are read-only, Alpine/BusyBox compatible, and tolerate incomplete projects. Findings use CRITICAL / HIGH / MEDIUM / LOW / INFO with `confirmed` or `requires verification` status and a concrete fix.
 
 ## Notes
 

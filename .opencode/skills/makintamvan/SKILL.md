@@ -1,25 +1,37 @@
 ---
 name: makintamvan
-description: Create, redesign, and fix the UI of Android apps written in Kotlin with Jetpack Compose (Material 3), with strong aesthetics and UX and without breaking behavior. Use for requests about Compose screens, components, themes, color palettes, typography and fonts, spacing, shapes, icons, layout bugs, contrast, small-screen or font-scale problems, UI/UX cleanup, and anti-AI-slop UI review. Static checks only (no Gradle, no builds). Brand name - MakinTamvan.
+description: Create, redesign, and fix the UI of Android apps written in Kotlin with Jetpack Compose (Material 3), with strong aesthetics and UX and without breaking behavior. Use for requests about Compose screens, components, themes, color palettes, typography and fonts, spacing, shapes, icons, layout bugs, contrast, small-screen or font-scale problems, UI/UX cleanup, anti-AI-slop UI review, visual review, accessibility, performance, or Android security/static audit. Static checks only (no Gradle, no builds). Brand name - MakinTamvan.
 license: MIT
 compatibility: opencode
 ---
 
 # MakinTamvan
 
-Purpose: make Android Compose UI look good AND work well, with the smallest safe diff, in an environment where the only build is GitHub Actions CI.
+Entry point: make Android Compose UI look good AND work well, with the smallest safe diff, in a phone-only environment where the only build is GitHub Actions CI. Details live in `references/`; read only what the task needs.
 
-**Reply to the user in the user's language** (usually Indonesian; mirror what they write). All skill files and code comments stay in English.
+**Reply in the user's language** (usually Indonesian; mirror what they write). Skill files and code comments stay in English.
 
 ## Always-on rules
 
-1. **Never run or suggest** `./gradlew`, builds, tests, or emulators. Verify statically: read code, `grep`, run the scripts below.
-2. **No hardcoded colors, text, or magic sizes** in composables. Use `MaterialTheme.colorScheme`, theme tokens (`Spacing`, `Shapes`), and `strings.xml`.
+1. **Never run or suggest** `./gradlew`, local builds, tests, or emulators. CI is the only build (`references/ci-validation.md`). Never claim a build succeeded before CI results exist.
+2. **No hardcoded colors, text, or magic sizes** in composables. Use `MaterialTheme.colorScheme`, tokens (`Spacing`, `Shapes`), and `strings.xml`.
 3. **No emoji or pictograph characters** anywhere (UI, strings, code, comments). Use real icons.
 4. **Do not break behavior**: keep public signatures, ViewModel contracts, nav routes/args, data models, click handlers, state wiring. Never add dependencies without asking.
-5. **Anti-slop is always active**: no generic purple-gradient look, no decoration without purpose, no nested-box soup, no placeholder junk. See `references/anti-slop-checklist.md`.
+5. **Anti-slop is a quality guideline, not a rigid ban**: no generic purple-gradient look, no card for everything, no decoration without purpose, no emoji icons — but fit the design to the app's function and identity (music player != banking app). See `references/anti-slop-checklist.md`.
 6. **Smallest diff**: FIX touches the fewest files/lines; RECONSTRUCT goes screen by screen, never the whole app at once.
-7. **No overclaiming**: say "statically checked", never "it works". End every task with a short **CI risk note**.
+7. **Evidence-based claims**: say "statically checked" / "source-code review"; never "it works" or "looks good on device". Screenshots are reviewed only if actually provided (`references/visual-review.md`). End every task with a **CI risk note**.
+
+## Severity (unified for all checks)
+
+| Level | Meaning |
+|---|---|
+| CRITICAL | Confirmed serious error or dangerous implementation |
+| HIGH | Serious issue needing review (or likely confirmed defect) |
+| MEDIUM | Potential issue / implementation weakness |
+| LOW | Improvement recommendation |
+| INFO | Informational note |
+
+Never label a heuristic pattern as a confirmed vulnerability: every finding has a status `confirmed` or `requires verification`, plus file:line, impact, and a concrete fix. Collapse duplicate findings; prioritize by real impact, not count.
 
 ## Modes (pick from the request; ask only if truly ambiguous)
 
@@ -29,44 +41,48 @@ Purpose: make Android Compose UI look good AND work well, with the smallest safe
 
 ## Workflow (details: `references/workflow-modes.md`)
 
-1. **Discover**: Compose BOM, Material 2 vs 3, `Color.kt`/`Theme.kt`/`Type.kt`/`Shape.kt`, tokens, navigation, existing `DESIGN.md`. Read only what is needed.
+1. **Discover**: Compose BOM, Material 2 vs 3, theme/token files, navigation, minSdk, existing `DESIGN.md`. Read only what is needed.
 2. **Brief**: if mood is unclear, ask at most 4 short questions (mood/theme, light/dark/both, dynamic color, must-keep brand color or font). Otherwise infer defaults and state them.
-3. **Decide** palette, fonts, shape and spacing scale, icon strategy. Record in project `DESIGN.md` (template: `assets/templates/DESIGN.md`).
+3. **Decide** palette, fonts, shape and spacing scale, icon strategy, and app-appropriate layout character. Record in project `DESIGN.md` (template: `assets/templates/DESIGN.md`).
 4. **Checkpoint**: before large edits suggest or make a git branch/commit for rollback.
 5. **Implement** in small diffs: tokens, then shared components, then screens. Reuse existing components.
-6. **Audit**: `python3 scripts/audit.py`, then `references/regression-safety.md` checklist.
-7. **Report**: what changed, files, what could not be verified, CI risk note.
-
-If `python3` is missing, run the same checks manually with `grep` following `references/anti-slop-checklist.md` and `references/regression-safety.md`.
+6. **Audit** (static): `scripts/audit.py`, optionally `security_audit.py`, `accessibility_audit.py`, `resource_audit.py`; walk `regression-safety.md`, `performance-guidelines.md`, `android-compatibility.md`.
+7. **Visual review** (post-implementation): `references/visual-review.md` — 15 points, label source-code review vs screenshot review, never claim runtime visuals without a screenshot.
+8. **Report**: unified findings (check name, severity, file:line, impact, fix, verification status), CI status, CI risk note.
 
 ## When to read what
 
 | Situation | Read / run |
 |---|---|
-| Starting any task, unsure of mode or steps | `references/workflow-modes.md` |
+| Mode/steps unclear | `references/workflow-modes.md` |
 | Choosing or changing colors, themes, dark mode | `references/color-theory.md`, `scripts/contrast.py` |
 | Adding a gradient (hero surface) | `references/color-theory.md` § Gradient recipe, `scripts/gradcheck.py` |
-| Placing menus, labels, captions, actions | `references/layout-and-ux.md` § Menu and text placement |
-| Choosing fonts, editing `Type.kt`, text scaling | `references/typography.md` |
-| Layout, spacing, shapes, navigation, small screens, states, motion | `references/layout-and-ux.md` |
+| Menu, label, caption, action placement | `references/layout-and-ux.md` § Menu and text placement |
+| Fonts, `Type.kt`, text scaling | `references/typography.md` |
+| Layout, spacing, shapes, navigation, states, motion | `references/layout-and-ux.md` |
 | Writing or refactoring composables | `references/compose-implementation.md` |
-| Touching icons, logos, launcher icon | `references/iconography.md` |
-| Critiquing a screen before changing it | UX rubric in `references/layout-and-ux.md` |
-| Starting a theme from nothing | `assets/templates/*.kt` (copy, then adapt to the project) |
+| Icons, logos, launcher icon | `references/iconography.md` |
+| Security, manifest, WebView, storage | `references/security-audit.md`, `scripts/security_audit.py` |
+| Performance, recomposition, images | `references/performance-guidelines.md` |
+| minSdk, insets, IME, screen sizes | `references/android-compatibility.md` |
+| Post-implementation visual/UX review | `references/visual-review.md` |
+| GitHub Actions / CI validation | `references/ci-validation.md` |
+| Starting a theme from nothing | `assets/templates/*.kt` (copy, then adapt) |
 | Before finishing ANY change | `scripts/audit.py` + `references/regression-safety.md` + `references/anti-slop-checklist.md` |
 
-## Scripts (Python 3 stdlib only)
+## Static scripts (Python 3 stdlib only, Alpine/BusyBox safe)
 
 ```
-python3 .opencode/skills/makintamvan/scripts/audit.py            # changed files only
-python3 .../audit.py --all                                        # whole project
-python3 .../audit.py --json                                       # machine-readable
-python3 .../contrast.py "#FFFFFF" "#1B5E20"                       # one pair
-python3 .../contrast.py --scheme pairs.txt                        # many pairs
-python3 .../gradcheck.py "#0B6E4F" "#1FB88F"                       # gradient stops
+python3 scripts/audit.py                 # UI + regression + inline style checks (changed files)
+python3 scripts/audit.py --all --json    # whole project, machine-readable
+python3 scripts/contrast.py "#FFFFFF" "#1B5E20"
+python3 scripts/gradcheck.py "#0B6E4F" "#1FB88F"
+python3 scripts/security_audit.py        # manifest/WebView/storage/network spot-checks
+python3 scripts/accessibility_audit.py   # contentDescription, touch targets, fixed heights
+python3 scripts/resource_audit.py [ROOT] # XML validity, duplicate/missing R resources
 ```
 
-Adjust the path if the skill is installed globally (`~/.config/opencode/skills/makintamvan/`).
+Adjust the path if installed globally (`~/.config/opencode/skills/makintamvan/`). All scripts are read-only and tolerate incomplete projects; exit 2 means CRITICAL/HIGH findings (audit.py, security_audit.py, resource_audit.py). No Node.js, Java, Android SDK, or emulator needed.
 
 ## Colors in one paragraph
 
@@ -86,8 +102,10 @@ Pick one harmony (complementary, analogous, triadic, split-complementary, tetrad
 ```
 Changed: <files>
 Mode: CREATE | RECONSTRUCT | FIX
-Design: <harmony, dominant color, fonts, icon family>
-Statically checked: audit.py (<n> errors, <n> warnings), regression checklist
-Not verifiable here: <runtime visuals, build>
+Design: <harmony, dominant color, fonts, icon family, layout character>
+Static checks: audit.py (CRITICAL/HIGH/MEDIUM/LOW/INFO counts), <other scripts>
+Visual review: <source-code review | screenshot review> — <top findings by UX impact>
+Security: <confirmed / potential / misconfig / best-practice, or "none found by static checks">
+Not verifiable here: <runtime visuals, build (CI pending)>
 CI risk note: <what may still fail at build time>
 ```

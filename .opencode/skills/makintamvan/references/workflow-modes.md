@@ -50,9 +50,13 @@ One bad CI run costs a full round trip, so rollback must be cheap.
 
 Order: tokens (Color, Type, Shape, Spacing, Theme) then shared components then screens. Reuse what exists. Edit with minimal hunks. Never rewrite a working file just to restyle it.
 
-## 6. Audit and 7. Report
+## 6. Audit and 7. Visual review and 8. Report
 
-`python3 scripts/audit.py`, fix errors, justify remaining warnings, walk `regression-safety.md`, then the report template from SKILL.md.
+Static pass: `scripts/audit.py` (plus `security_audit.py`, `accessibility_audit.py`, `resource_audit.py` when relevant), fix CRITICAL/HIGH, justify remaining findings, walk `regression-safety.md`, `performance-guidelines.md`, `android-compatibility.md`.
+
+Post-implementation visual pass: `references/visual-review.md` — 15 points, label `source-code review` vs `screenshot review` (screenshot only if actually provided). Never claim runtime visuals without seeing them.
+
+Then use the unified report template from SKILL.md with the CI risk note.
 
 ---
 

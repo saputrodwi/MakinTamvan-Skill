@@ -27,9 +27,13 @@ Run mentally on every task; `scripts/audit.py` automates the greppable parts.
 
 **Icons and text**
 - [ ] No emoji or pictographs; no meaningless icons; icon-only buttons have a label or description where meaning is unclear.
+- [ ] Menu/navigation icons form one coherent set (one family, one stroke weight, one file) — `iconography.md`.
 
 **Over-engineering**
 - [ ] No new abstraction, library, or architecture layer for a small UI change.
+
+**Flexibility (quality guideline, not an absolute ban)**
+- [ ] Design fits the app's function and identity: a music player is not a banking app, a downloader is not a social feed. A card or gradient is fine with a clear reason; do not force one template on every app.
 
 ## B. Breakage and vulnerability from UI changes
 
@@ -54,6 +58,4 @@ Run mentally on every task; `scripts/audit.py` automates the greppable parts.
 
 ## Severity guide for the report
 
-- **Error**: breaks build/runtime, security issue, accessibility blocker. Fix now.
-- **Warning**: style/consistency debt. Fix if inside the diff budget, otherwise list.
-- **Note**: preference. Mention briefly or skip.
+Use the unified scale from `SKILL.md`: **CRITICAL / HIGH / MEDIUM / LOW / INFO**. Every finding includes file:line, impact, concrete fix, and status `confirmed` or `requires verification`. Never call a heuristic match a confirmed vulnerability; prioritize by real impact and deduplicate repeats.

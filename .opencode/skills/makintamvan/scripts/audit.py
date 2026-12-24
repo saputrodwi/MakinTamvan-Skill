@@ -1,18 +1,29 @@
 #!/usr/bin/env python3
-"""MakinTamvan static UI audit for Android Kotlin / Compose projects.
+"""MakinTamvan static UI audit (Python 3 stdlib only, Android/Alpine friendly).
 
-Python 3.8+, standard library only. Never runs a build.
+Never runs Gradle, builds, tests, or an emulator. Reads source files only.
 
 Usage:
   audit.py                 audit files changed in git (staged, unstaged, untracked)
   audit.py --all           audit the whole project
   audit.py PATH [PATH...]  audit given files or directories
   audit.py --json          machine-readable output
-  audit.py --max N         max findings printed per rule (default 25, 0 = unlimited)
-  audit.py --help
+  audit.py --max N         max findings per rule (default 25, 0 = unlimited)
+  audit.py --help          show severity table and rules
 
-Outside a git repo it falls back to scanning the project. Exit code 1 only if
-there are errors (warnings never fail).
+Outside a git repo it falls back to scanning the project. Exit code 2 only on
+CRITICAL/HIGH findings; MEDIUM/LOW/INFO are advisory (never fail a run).
+
+Severity (evidence-based, not every regex match is a bug):
+  CRITICAL  confirmed serious error or dangerous implementation
+  HIGH      serious issue that needs review
+  MEDIUM    potential issue / implementation weakness
+  LOW       improvement recommendation
+  INFO      informational note (best-effort heuristics)
+
+Every finding has: file, line, rule, severity, status ('confirmed' for
+unambiguous code patterns, 'requires verification' for heuristics), description,
+and an actionable fix. Never claim runtime/build success from this script.
 """
 import bisect
 import json
@@ -21,32 +32,77 @@ import re
 import subprocess
 import sys
 
-# ---------------------------------------------------------------------------
-# RULE TABLE: id -> (severity, message). Extend here, then add a check below.
-# ---------------------------------------------------------------------------
+SEV_ORDER = ("CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO")
+SEV_FAIL = ("CRITICAL", "HIGH")
+
+# rule -> (severity, status, description, recommendation)
 RULES = {
-    "hardcoded-color":   ("error",   "Hardcoded color outside theme files; use MaterialTheme.colorScheme or a token"),
-    "magic-size":        ("warning", "Magic dp/sp number outside token files; use Spacing/Shapes/Typography tokens"),
-    "hardcoded-string":  ("warning", "Hardcoded user-facing string; use stringResource(R.string.x)"),
-    "emoji":             ("error",   "Emoji or pictograph character; use a real icon or plain text"),
-    "icon-no-desc":      ("error",   "Icon/Image without contentDescription (use null if decorative)"),
-    "small-touch":       ("warning", "Clickable element with explicit size under 48dp (best-effort)"),
-    "lazy-no-key":       ("warning", "Lazy list items() without key = (best-effort)"),
-    "bang-bang":         ("error",   "Non-null assertion (!!) in UI code"),
-    "global-scope":      ("error",   "GlobalScope in UI code; use a lifecycle-bound scope"),
-    "blocking-call":     ("error",   "runBlocking/Thread.sleep in UI code"),
-    "leftover":          ("warning", "TODO/FIXME/Lorem leftover"),
-    "lazy-in-scroll":    ("warning", "Lazy list inside verticalScroll (infinite height crash) (best-effort)"),
-    "cleartext":         ("error",   "usesCleartextTraffic=true in manifest"),
-    "exported-true":     ("warning", "exported=\"true\" component in manifest; confirm it is intended"),
-    "new-permission":    ("warning", "uses-permission in manifest; confirm it is intended"),
-    "webview-js":        ("warning", "WebView JavaScript enabled; confirm it is needed"),
-    "log-sensitive":     ("warning", "Log call mentions sensitive data (password/token/secret)"),
-    "gradient-tint":     ("error",   "Gradient brush passed as icon tint; tint icons with one color from colorScheme"),
-    "gradient-many-stops": ("warning", "Gradient brush with more than 3 color stops; keep it to 2-3 (color-theory.md)"),
-    "gradient-brush":    ("warning", "Gradient brush in use: confirm it is the single hero surface and verify stops with gradcheck.py"),
-    "mixed-stroke-width": ("warning", "Custom icon file mixes stroke widths; one set = one weight (iconography.md)"),
-    "abs-position":      ("warning", "Absolute offset for placement; menus and text should use flow layout + spacing tokens (best-effort)"),
+    "hardcoded-color":   ("MEDIUM", "confirmed",
+                          "Hardcoded color outside theme files",
+                          "Move the color into Color.kt / ColorScheme and read MaterialTheme.colorScheme.*"),
+    "magic-size":        ("LOW", "confirmed",
+                          "Numeric dp/sp literal outside token files",
+                          "Use Spacing/Shapes/Typography tokens; keep 0.dp/1.dp and @Preview literals"),
+    "hardcoded-string":  ("LOW", "confirmed",
+                          "User-facing string literal in composable",
+                          "Move to res/values/strings.xml and use stringResource(R.string.x)"),
+    "emoji":             ("HIGH", "confirmed",
+                          "Emoji or pictograph character in source",
+                          "Replace with a real icon from Icons.Default or a 24dp vector"),
+    "icon-no-desc":      ("HIGH", "confirmed",
+                          "Icon/Image without contentDescription",
+                          "Add contentDescription = stringResource(...) or null if decorative"),
+    "small-touch":       ("MEDIUM", "requires verification",
+                          "Clickable element with explicit size below 48dp",
+                          "Use minimumInteractiveComponentSize() or sizeIn(minWidth = 48.dp, minHeight = 48.dp)"),
+    "lazy-no-key":       ("MEDIUM", "confirmed",
+                          "Lazy list items()/itemsIndexed() without key",
+                          "Add key = { it.stableId } (never index if items reorder)"),
+    "bang-bang":         ("HIGH", "confirmed",
+                          "Non-null assertion (!!) in UI code",
+                          "Use ?.let, ?:, or a checked state type instead of !!"),
+    "global-scope":      ("CRITICAL", "confirmed",
+                          "GlobalScope in UI code (unbounded lifecycle)",
+                          "Use rememberCoroutineScope() or viewModelScope"),
+    "blocking-call":     ("CRITICAL", "confirmed",
+                          "runBlocking/Thread.sleep in UI code",
+                          "Move off the main thread; use LaunchedEffect with suspend work"),
+    "leftover":          ("INFO", "confirmed",
+                          "TODO/FIXME/Lorem placeholder left in source",
+                          "Resolve or remove before shipping"),
+    "lazy-in-scroll":    ("CRITICAL", "requires verification",
+                          "Lazy list inside verticalScroll (infinite height crash)",
+                          "Use a single LazyColumn with item { } blocks for headers"),
+    "cleartext":         ("CRITICAL", "confirmed",
+                          "usesCleartextTraffic=true in manifest",
+                          "Remove it; use HTTPS or a dev-only network security config"),
+    "exported-true":     ("HIGH", "requires verification",
+                          "exported=\"true\" component in manifest",
+                          "Add a permission or remove exported if only internal intents are used"),
+    "new-permission":    ("MEDIUM", "requires verification",
+                          "uses-permission in manifest",
+                          "Confirm the permission is required and request it at runtime if dangerous"),
+    "webview-js":        ("HIGH", "requires verification",
+                          "WebView javaScriptEnabled = true",
+                          "Confirm it is needed; restrict URLs and avoid addJavascriptInterface"),
+    "log-sensitive":     ("HIGH", "requires verification",
+                          "Log call mentions sensitive data",
+                          "Remove sensitive values from logs; never log tokens, passwords or personal data"),
+    "gradient-tint":     ("HIGH", "confirmed",
+                          "Gradient brush passed as icon tint",
+                          "Use a single color from MaterialTheme.colorScheme as tint"),
+    "gradient-many-stops": ("MEDIUM", "confirmed",
+                          "Gradient with more than 3 color stops",
+                          "Reduce to 2-3 stops and verify with scripts/gradcheck.py"),
+    "gradient-brush":    ("INFO", "requires verification",
+                          "Gradient brush in use",
+                          "Confirm it is the single hero surface and verify stops with scripts/gradcheck.py"),
+    "mixed-stroke-width": ("MEDIUM", "requires verification",
+                          "Icon file mixes stroke widths",
+                          "One icon set = one stroke weight (see references/iconography.md)"),
+    "abs-position":      ("LOW", "requires verification",
+                          "Absolute offset(dp) used for placement",
+                          "Prefer flow layout and spacing tokens so text scales safely"),
 }
 
 # Paths (forward slashes, lowercase) where raw colors / magic sizes are legitimate.
@@ -157,7 +213,7 @@ def match_close(code, start):
 
 
 def second_arg_positional(args):
-    """True if the call has a 2nd top-level argument without 'name =' (positional contentDescription)."""
+    """True if the call has a 2nd top-level argument without 'name ='."""
     depth = 0
     parts = []
     cur = []
@@ -206,9 +262,9 @@ class Ctx(object):
         return bisect.bisect_right(self.starts, off)
 
     def add(self, rule, off):
-        sev, msg = RULES[rule]
+        sev, status, desc, fix = RULES[rule]
         self.findings.append({"file": self.rel, "line": self.line_of(off), "rule": rule,
-                              "severity": sev, "message": msg})
+                              "severity": sev, "status": status, "message": desc, "fix": fix})
 
     def _preview_ranges(self):
         out = []
@@ -221,7 +277,6 @@ class Ctx(object):
             if b == -1:
                 continue
             if e != -1 and e < b and "(" not in self.code[e:b][:2]:
-                # expression body: cover to the end of the next statement line
                 out.append((m.start(), self.code.find("\n", e) + 1 or len(self.code)))
                 continue
             end = match_close(self.code, b)
@@ -445,18 +500,36 @@ def audit_file(root, rel):
             check_kotlin(ctx)
         else:
             check_xml(ctx)
-    except Exception as exc:  # never crash on odd input
-        ctx.findings.append({"file": ctx.rel, "line": 0, "rule": "internal", "severity": "warning",
-                             "message": "audit skipped part of file: %s" % exc})
+    except Exception as exc:  # never crash on odd or incomplete input
+        ctx.findings.append({"file": ctx.rel, "line": 0, "rule": "internal", "severity": "INFO",
+                             "status": "requires verification",
+                             "message": "audit skipped part of file: %s" % exc,
+                             "fix": "Check the file manually; incomplete files are tolerated"})
     return ctx.findings
 
 
-# ---------------------------------------------------------------------------
-# Main
-# ---------------------------------------------------------------------------
+def dedupe(findings):
+    """Collapse repeated identical findings (same rule in same file) into one with a count."""
+    seen = {}
+    out = []
+    for f in findings:
+        key = (f["rule"], f["file"], f["severity"])
+        if key in seen:
+            seen[key]["count"] += 1
+        else:
+            f["count"] = 1
+            seen[key] = f
+            out.append(f)
+    return out
+
+
 def main(argv):
     if "-h" in argv or "--help" in argv:
         print(__doc__)
+        print("RULES (severity / status / recommendation):")
+        for rule in sorted(RULES):
+            sev, status, desc, fix = RULES[rule]
+            print("  %-22s %-8s %-22s %s -> %s" % (rule, sev, status, desc, fix))
         return 0
     as_json = "--json" in argv
     scan_all = "--all" in argv
@@ -495,31 +568,28 @@ def main(argv):
     findings = []
     for rel in files:
         findings.extend(audit_file(root, rel))
-    errors = [f for f in findings if f["severity"] == "error"]
-    warnings = [f for f in findings if f["severity"] == "warning"]
+    findings = dedupe(findings)
+    errors = [f for f in findings if f["severity"] in SEV_FAIL]
+    by_sev = {s: [f for f in findings if f["severity"] == s] for s in SEV_ORDER}
 
     if as_json:
-        print(json.dumps({"mode": mode, "files": len(files), "errors": errors, "warnings": warnings,
-                          "summary": {"errors": len(errors), "warnings": len(warnings)}}, indent=1))
-        return 1 if errors else 0
+        print(json.dumps({"mode": mode, "files": len(files), "findings": findings,
+                          "summary": {s: len(by_sev[s]) for s in SEV_ORDER}}, indent=1))
+        return 2 if errors else 0
 
     print("audit mode: %s, files: %d" % (mode, len(files)))
-    for title, group in (("ERRORS", errors), ("WARNINGS", warnings)):
+    for sev in SEV_ORDER:
+        group = by_sev[sev]
         if not group:
             continue
-        print("\n%s" % title)
-        counts = {}
-        hidden = {}
+        print("\n%s (%d)" % (sev, len(group)))
         for f in sorted(group, key=lambda x: (x["rule"], x["file"], x["line"])):
-            counts[f["rule"]] = counts.get(f["rule"], 0) + 1
-            if limit and counts[f["rule"]] > limit:
-                hidden[f["rule"]] = hidden.get(f["rule"], 0) + 1
-                continue
-            print("%s:%d  [%s] %s" % (f["file"], f["line"], f["rule"], f["message"]))
-        for rule, n in hidden.items():
-            print("  ... %d more [%s] (use --max 0 to show all)" % (n, rule))
-    print("\nsummary: %d errors, %d warnings in %d files" % (len(errors), len(warnings), len(files)))
-    return 1 if errors else 0
+            n = " x%d" % f["count"] if f["count"] > 1 else ""
+            print("  %s:%d  [%s]%s %s (%s)" % (f["file"], f["line"], f["rule"], n, f["message"], f["status"]))
+            print("      -> %s" % f["fix"])
+    print("\nsummary: %s in %d files (static analysis only; runtime visuals and build are NOT verified)" %
+          (", ".join("%s %d" % (s, len(by_sev[s])) for s in SEV_ORDER), len(files)))
+    return 2 if errors else 0
 
 
 if __name__ == "__main__":

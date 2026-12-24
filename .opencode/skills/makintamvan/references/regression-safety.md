@@ -49,10 +49,13 @@ A bad change costs a full CI round trip. Run this checklist on EVERY UI change, 
 ## 7. Run the audit
 
 ```
-python3 .opencode/skills/makintamvan/scripts/audit.py
+python3 scripts/audit.py                       # UI + code checks (CRITICAL/HIGH/MEDIUM/LOW/INFO)
+python3 scripts/security_audit.py              # manifest / WebView / storage / network
+python3 scripts/accessibility_audit.py         # contentDescription / touch targets / fixed heights
+python3 scripts/resource_audit.py              # XML validity / duplicate & missing R resources
 ```
 
-Fix every error. For each warning, either fix or justify in the report. If python3 is unavailable, do these greps manually:
+Fix CRITICAL/HIGH. For each MEDIUM/LOW/INFO, either fix or justify in the report. All scripts are stdlib-only, read-only, and tolerate incomplete projects. If python3 is unavailable, do these greps manually:
 
 ```
 grep -rn "Color(0x\|#[0-9A-Fa-f]\{6\}" --include=*.kt --include=*.xml app/src | grep -v "ui/theme"
